@@ -12,7 +12,8 @@ class AutoSuggestions extends Processor {
         $suggestions = [];
 
         foreach ($this->getSearchSuggestions() as $suggestion) {
-            if (preg_match('/^' . preg_quote(strtolower($this->getProperty('search'))) . '/', strtolower($suggestion))) {
+            $search = mb_strtolower(trim((string) $this->getProperty('search', '')), 'UTF-8');
+            if ($search !== '' && mb_strpos(mb_strtolower($suggestion, 'UTF-8'), $search, 0, 'UTF-8') === 0) {
                 $suggestions[] = $suggestion;
             }
         }
