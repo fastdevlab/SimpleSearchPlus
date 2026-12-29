@@ -109,7 +109,7 @@ abstract class SimpleSearchDriver
                 $potency = (array_key_exists($field, $fieldPotency)) ? (int) $fieldPotency[$field] : 1;
                 foreach ($this->search->searchArray as $term) {
                     $queryTerm       = preg_quote($term,'/');
-                    $regex           = ($searchStyle === 'partial') ? "/{$queryTerm}/i" : "/\b{$queryTerm}\b/i";
+                    $regex           = ($searchStyle === 'partial') ? "/{$queryTerm}/iu" : "/(?<![\p{L}\p{N}]){$queryTerm}(?![\p{L}\p{N}])/iu";
                     $numberOfMatches = preg_match_all($regex, $resource->{$field}, $matches);
 
                     if (empty($this->searchScores[$resourceId])) {
@@ -122,14 +122,14 @@ abstract class SimpleSearchDriver
         }
 
         $includeTVList = array_map('trim', explode(',', $this->modx->getOption('includeTVList', $scriptProperties, '')));
-        if ((int) $scriptProperties['includeTVs'] === 1 && count($includeTVList) > 0) {
+        if ((int) $this->modx->getOption('includeTVs', $scriptProperties, 0) === 1 && count($includeTVList) > 0) {
             foreach ($includeTVList as $field) {
                 $potency = (array_key_exists($field, $fieldPotency)) ? (int) $fieldPotency[$field] : 1;
 
                 foreach ($resources as $resourceId => $resource) {
                     foreach ($this->search->searchArray as $term) {
                         $queryTerm       = preg_quote($term, '/');
-                        $regex           = ($searchStyle === 'partial') ? "/{$queryTerm}/i" : "/\b{$queryTerm}\b/i";
+                        $regex           = ($searchStyle === 'partial') ? "/{$queryTerm}/iu" : "/(?<![\p{L}\p{N}]){$queryTerm}(?![\p{L}\p{N}])/iu";
                         $numberOfMatches = preg_match_all($regex, $resource->getTVValue($field), $matches);
 
                         if (empty($this->searchScores[$resourceId])) {

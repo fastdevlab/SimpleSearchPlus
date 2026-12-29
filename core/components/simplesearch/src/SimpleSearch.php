@@ -142,8 +142,8 @@ class SimpleSearch
 
         $reserved = ['AND', 'OR', 'IN', 'NOT'];
         foreach ($this->searchArray as $key => $term) {
-            $this->searchArray[$key] = strip_tags($term);
-            if (strlen($term) < $minChars && !in_array($term, $reserved, true)) {
+            $term = $this->searchArray[$key] = strip_tags($term);
+            if (mb_strlen($term, 'UTF-8') < $minChars && !in_array($term, $reserved, true)) {
                 unset($this->searchArray[$key]);
             }
         }
@@ -212,7 +212,7 @@ class SimpleSearch
 
         $pageLinkCount = ceil($total / $perPage);
         $pageArray     = [];
-        $id            = $this->modx->resource->get('id');
+        $id            = $this->modx->resource ? $this->modx->resource->get('id') : (int) $this->modx->getOption('site_start');
         $pageLimit     = $this->modx->getOption('pageLimit', $this->config, 0);
         $pageFirstTpl  = $this->modx->getOption('pageFirstTpl', $this->config, $pageTpl);
         $pageLastTpl   = $this->modx->getOption('pageLastTpl', $this->config, $pageTpl);
@@ -234,7 +234,7 @@ class SimpleSearch
                     ]
                 );
 
-                $pageArray['text'] = 'First';
+                $pageArray['text'] = $this->modx->getOption('pageFirstText', $this->config, 'First');
                 $pageArray['link'] = $this->modx->makeUrl($id, '', $parameters, $urlScheme);
 
                 $pagination .= $this->getChunk($pageFirstTpl, $pageArray);
@@ -301,7 +301,7 @@ class SimpleSearch
                     ]
                 );
 
-                $pageArray['text'] = 'Last';
+                $pageArray['text'] = $this->modx->getOption('pageLastText', $this->config, 'Last');
                 $pageArray['link'] = $this->modx->makeUrl($id, '', $parameters, $urlScheme);
 
                 $pagination .= $this->getChunk($pageLastTpl, $pageArray);
@@ -321,7 +321,8 @@ class SimpleSearch
      */
     public function sanitize(string $text): string
     {
-        $text = strip_tags($text);
+        $text = strip_tags(preg_replace('/<(br|\/?(p|div|li|h[1-6]|td|th|tr|ul|ol|table|section|article))\b[^>]*>/i', ' $0', $text));
+        $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
         $text = preg_replace('/(\[\[\+.*?]])/', '', $text);
 
         return $this->modx->stripTags($text) ?: '';
@@ -364,8 +365,8 @@ class SimpleSearch
         }
 
         if ($useMb) {
-            $wordPos  = mb_strpos(mb_strtolower($text, $encoding), mb_strtolower($search, $encoding), null, $encoding);
-            $halfSide = (int) $wordPos - $length / 2 + mb_strlen($search, $encoding) / 2;
+            $wordPos  = mb_strpos(mb_strtolower($text, $encoding), mb_strtolower($search, $encoding), 0, $encoding);
+            $halfSide = (int) round((int) $wordPos - $length / 2 + mb_strlen($search, $encoding) / 2);
             if ($halfSide > 0) {
                 $halfText = mb_substr($text, 0, $halfSide, $encoding);
                 $pos_start = max(mb_strrpos($halfText, ' ', 0, $encoding), mb_strrpos($halfText, '.', 0, $encoding));
@@ -405,7 +406,7 @@ class SimpleSearch
             }
         } else {
             $wordPos  = stripos($text, $search);
-            $halfSide = (int) $wordPos - $length / 2 + strlen($search) / 2;
+            $halfSide = (int) round((int) $wordPos - $length / 2 + strlen($search) / 2);
             if ($halfSide > 0) {
                 $halfText  = substr($text, 0, $halfSide);
                 $pos_start = max(strrpos($halfText, ' '), strrpos($halfText, '.'));
@@ -456,9 +457,11 @@ class SimpleSearch
         $replacement = '<'.$tag.' class="'.$cls.'">$0</'.$tag.'>';
         $searchParts = [];
         foreach ($searchStrings as $searchString) {
+            if ($searchString === '') continue;
             $searchParts[] = '(' . preg_quote($searchString, '/') . ')';
         }
-        return preg_replace('/' . implode('|', $searchParts) . '/i', $replacement, $string);
+        if (!$searchParts) return $string;
+        return preg_replace('/' . implode('|', $searchParts) . '/iu', $replacement, $string) ?? $string;
     }
 
     /**
